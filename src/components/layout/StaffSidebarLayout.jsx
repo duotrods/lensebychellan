@@ -21,6 +21,7 @@ import {
   faCamera,
   faCar,
   faWandMagicSparkles,
+  faMapLocationDot,
 } from "@fortawesome/free-solid-svg-icons";
 import headerLogo from "../../assets/headerlogo.svg";
 import logomark from "../../assets/Logomark.svg";
@@ -105,7 +106,7 @@ const StaffSidebarLayoutInner = ({ children, basePath = '/dashboard/staff' }) =>
     ...(hasLenseAssist(userProfile)
       ? [{ name: "Lense Assist", icon: faWandMagicSparkles, external: true, href: LENSE_ASSIST_URL }]
       : []),
-    // Documents, Staff Rota, Body Cam and Dash Cam uploads are internal-staff only — third-party staff don't have them.
+    // Documents, Staff Rota, Live Map, Body Cam and Dash Cam uploads are internal-staff only — third-party staff don't have them.
     ...(isAnyThirdParty(role)
       ? []
       : [
@@ -121,6 +122,10 @@ const StaffSidebarLayoutInner = ({ children, basePath = '/dashboard/staff' }) =>
             hasSubmenu: true,
             submenu: ROTA_LOCATIONS.map((l) => ({ name: l.name, path: `${basePath}/rota/${l.id}` })),
           },
+          // Real operator locations: hidden from demo accounts too.
+          ...(isDemoUser(userProfile)
+            ? []
+            : [{ name: "Live Map", path: `${basePath}/live-map`, icon: faMapLocationDot }]),
           {
             name: "Body Cam Upload",
             path: `${basePath}/body-cam-upload`,

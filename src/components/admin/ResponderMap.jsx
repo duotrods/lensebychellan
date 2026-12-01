@@ -19,6 +19,11 @@ const VEHICLE_HEX = {
 };
 const vehicleHex = (v) => VEHICLE_HEX[v] || "#0d9488";
 
+// Green = on duty with no job sheet (status from K2), same green as K2's map.
+const AVAILABLE_GREEN = "#16a34a";
+const pinColor = (p) =>
+  p.status === "available" ? AVAILABLE_GREEN : vehicleHex(p.vehicleAllocated);
+
 // divIcon (styled <div>) avoids Leaflet's default marker images, which break
 // under Vite bundling.
 // White truck glyph (Lucide "truck") on a coloured badge; colour = vehicle type.
@@ -109,7 +114,8 @@ const ResponderMap = ({ onCount }) => {
   );
 
   return (
-    <div className="relative h-[80vh] min-h-120 overflow-hidden rounded-lg border border-gray-100">
+    // isolate: keeps Leaflet's z-index (up to 1000) below modals and the mobile sidebar.
+    <div className="relative isolate h-[80vh] min-h-120 overflow-hidden rounded-lg border border-gray-100">
       <MapContainer center={UK_CENTER} zoom={6} className="h-full w-full">
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
@@ -122,11 +128,16 @@ const ResponderMap = ({ onCount }) => {
             <Marker
               key={p.incidentId}
               position={[p.lat, p.lng]}
-              icon={pinIcon(stale, vehicleHex(p.vehicleAllocated))}
+              icon={pinIcon(stale, pinColor(p))}
             >
               <Popup>
                 <div className="text-sm">
-                  <p className="font-semibold">{p.referenceId || "Incident"}</p>
+                  <p
+                    className="font-semibold"
+                    style={p.status === "available" ? { color: AVAILABLE_GREEN } : undefined}
+                  >
+                    {p.referenceId || "Incident"}
+                  </p>
                   <p>{p.scheme}</p>
                   {p.vehicleAllocated && (
                     <p style={{ color: vehicleHex(p.vehicleAllocated) }}>
@@ -143,6 +154,13 @@ const ResponderMap = ({ onCount }) => {
         })}
       </MapContainer>
       <div className="absolute bottom-3 left-3 z-1000 flex flex-col gap-1 rounded-lg bg-white/90 px-3 py-2 text-xs shadow">
+        <div className="flex items-center gap-2">
+          <span
+            className="inline-block h-3 w-3 rounded-full"
+            style={{ background: AVAILABLE_GREEN }}
+          />
+          Available
+        </div>
         {Object.keys(VEHICLE_HEX).map((v) => (
           <div key={v} className="flex items-center gap-2">
             <span

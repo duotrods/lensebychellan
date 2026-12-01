@@ -43,7 +43,7 @@ Object.assign(exports, require("./signup")({ admin }));
 // Presigned R2 upload URLs, so the R2 key stays off the browser (see r2Upload.js)
 Object.assign(exports, require("./r2Upload")({ admin }));
 
-// Admin-only proxy to K2's live operator locations (see getResponderLocations.js)
+// Admin + internal staff proxy to K2's live operator locations (see getResponderLocations.js)
 exports.getResponderLocations = require("./getResponderLocations").getResponderLocations;
 
 // Logo embedded as base64 so the Cloud Function doesn't need file system access

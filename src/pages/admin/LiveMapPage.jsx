@@ -1,16 +1,30 @@
 import { lazy, Suspense, useState } from "react";
+import { Navigate } from "react-router-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faMapLocationDot, faSpinner } from "@fortawesome/free-solid-svg-icons";
 import AdminSidebarLayout from "../../components/layout/AdminSidebarLayout";
+import StaffSidebarLayout from "../../components/layout/StaffSidebarLayout";
+import { useAuth } from "../../hooks/useAuth";
+import { isDemoUser } from "../../utils/schemes";
+import { USER_ROLES } from "../../utils/constants";
 
 // Leaflet is only needed on this page — keep it out of the main bundle.
 const ResponderMap = lazy(() => import("../../components/admin/ResponderMap"));
 
+// Shared by admin and internal staff.
 const LiveMapPage = () => {
+  const { userProfile, role } = useAuth();
   const [count, setCount] = useState(0);
+  const isStaff = role === USER_ROLES.STAFF;
+  const Layout = isStaff ? StaffSidebarLayout : AdminSidebarLayout;
+
+  // Demo accounts must not see real operator locations.
+  if (isStaff && isDemoUser(userProfile)) {
+    return <Navigate to="/unauthorized" replace />;
+  }
 
   return (
-    <AdminSidebarLayout>
+    <Layout>
       <div className="rounded-xl bg-white p-6 shadow-sm">
         <div className="mb-4 flex items-center gap-2">
           <FontAwesomeIcon icon={faMapLocationDot} className="text-teal-500" />
@@ -31,7 +45,7 @@ const LiveMapPage = () => {
           <ResponderMap onCount={setCount} />
         </Suspense>
       </div>
-    </AdminSidebarLayout>
+    </Layout>
   );
 };
 

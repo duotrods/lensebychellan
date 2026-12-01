@@ -381,7 +381,7 @@ import StatCard from "../common/StatCard";
       const date = dateString.toDate();
       return date.toLocaleDateString("en-GB", {
         day: "2-digit",
-        month: "long",
+        month: "2-digit",
         year: "numeric",
       });
     };
@@ -389,7 +389,7 @@ import StatCard from "../common/StatCard";
     // Light pill: a pale tint of the type's colour behind its coloured icon + label, same hue and icon as its stat card.
     const renderFormTypeBadge = (type) => (
       <span
-        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium"
+        className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1 rounded-full text-xs font-medium"
         style={{
           color: TYPE_COLORS[type] ?? "#6b7280",
           backgroundColor: `color-mix(in srgb, ${TYPE_COLORS[type] ?? "#6b7280"} 14%, white)`,
@@ -677,7 +677,7 @@ import StatCard from "../common/StatCard";
               {/* All Forms Table - Full Width */}
               <div className="bg-white rounded-lg shadow overflow-hidden">
                 <div className="overflow-x-auto">
-                  <table className="table w-full">
+                  <table className="table table-sm w-full [&_th]:px-2 [&_td]:px-2">
                     <thead className="bg-teal-500">
                       <tr>
                         <th className="text-left text-white">Type</th>
@@ -717,7 +717,7 @@ import StatCard from "../common/StatCard";
                                 {renderFormTypeBadge(form.type)}
                               </div>
                             </td>
-                            <td className="font-mono text-sm font-semibold">
+                            <td className="font-mono text-sm font-semibold whitespace-nowrap">
                               <div>
                                 {form.referenceId || form.id.slice(0, 12)}
                               </div>
@@ -754,7 +754,7 @@ import StatCard from "../common/StatCard";
                                 )}
                               </div>
                             </td>
-                            <td className="text-sm text-gray-600 max-w-xs truncate">
+                            <td className="text-sm text-gray-600">
                               {getFormScheme(form)}
                             </td>
                             <td className="text-sm text-gray-600 max-w-xs truncate">{getFormLocation(form)}</td>
@@ -767,7 +767,7 @@ import StatCard from "../common/StatCard";
                               </div>
                             </td>
                             <td>
-                              <div className="flex items-center justify-center gap-2 font-semibold">
+                              <div className="flex flex-col items-center gap-1 font-semibold whitespace-nowrap">
                                 {(form.type === "Incident Report" ||
                                   form.type === "CCTV Faults") &&
                                   form.status === "live" && (
@@ -795,13 +795,13 @@ import StatCard from "../common/StatCard";
                               </div>
                             </td>
                             <td>
-                              <div className="flex items-center justify-center gap-2">
+                              <div className="flex items-center justify-center">
                                 {form.standDown ? null : (form.type === "Incident Report" ||
                                   form.type === "CCTV Faults") &&
                                 form.status === "live" ? (
                                   <button
                                     onClick={() => handleEditForm(form)}
-                                    className="btn btn-sm btn-ghost text-red-500 hover:text-red-800"
+                                    className="btn btn-sm btn-square btn-ghost text-red-500 hover:text-red-800"
                                     title="Edit"
                                   >
                                     <FontAwesomeIcon icon={faFileImport} className="w-4 h-4" />
@@ -809,7 +809,7 @@ import StatCard from "../common/StatCard";
                                 ) : (
                                   <button
                                     onClick={() => handleEditForm(form)}
-                                    className="btn btn-sm btn-ghost text-green-600 hover:text-green-800"
+                                    className="btn btn-sm btn-square btn-ghost text-green-600 hover:text-green-800"
                                     title="Edit"
                                   >
                                     <FontAwesomeIcon icon={faPen} className="w-4 h-4" />
@@ -817,7 +817,7 @@ import StatCard from "../common/StatCard";
                                 )}
                                 <button
                                   onClick={() => handleViewForm(form)}
-                                  className="btn btn-sm btn-ghost text-blue-600 hover:text-blue-800"
+                                  className="btn btn-sm btn-square btn-ghost text-blue-600 hover:text-blue-800"
                                   title="View"
                                 >
                                   <FontAwesomeIcon icon={faEye} className="w-4 h-4" />
@@ -825,7 +825,7 @@ import StatCard from "../common/StatCard";
 
                                 <button
                                   onClick={() => handleDownloadForm(form)}
-                                  className="btn btn-sm btn-ghost text-purple-600 hover:text-purple-800"
+                                  className="btn btn-sm btn-square btn-ghost text-purple-600 hover:text-purple-800"
                                   title="Download PDF"
                                 >
                                   <FontAwesomeIcon icon={faDownload} className="w-4 h-4" />
