@@ -1,6 +1,6 @@
 /* eslint-disable no-undef */
-// Admin-only proxy to K2's responder-locations endpoint (live operators en
-// route to M3 incidents). The K2 API key lives here as a secret so it never
+// Proxy (admins and internal staff, see responderAccess.js) to K2's
+// responder-locations endpoint (live operators en route to M3 incidents). The K2 API key lives here as a secret so it never
 // reaches the browser.
 //
 // One-time setup:
@@ -8,6 +8,7 @@
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { defineSecret } = require("firebase-functions/params");
 const admin = require("firebase-admin");
+const { canViewResponders } = require("./responderAccess");
 
 const k2ApiKey = defineSecret("K2_API_KEY");
 
@@ -24,8 +25,8 @@ exports.getResponderLocations = onCall({ secrets: [k2ApiKey] }, async (request) 
     .doc(request.auth.uid)
     .get();
   const caller = callerDoc.data();
-  if (!caller || caller.role !== "admin" || caller.isArchived) {
-    throw new HttpsError("permission-denied", "Admins only");
+  if (!canViewResponders(caller)) {
+    throw new HttpsError("permission-denied", "Admins and internal staff only");
   }
 
   let res;

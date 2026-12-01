@@ -43,7 +43,7 @@
   const CCTVFaultsView = lazy(() => import("./pages/staff/CCTVFaultsView"));
   const OTPManagementPage = lazy(() => import("./pages/admin/OTPManagementPage"));
   const CCTVUptime = lazy(() => import("./pages/admin/CCTVUptime"));
-  const AdminLiveMapPage = lazy(() => import("./pages/admin/LiveMapPage"));
+  const LiveMapPage = lazy(() => import("./pages/admin/LiveMapPage"));
   const BackfillVehicleStatsPage = lazy(() => import("./pages/admin/BackfillVehicleStatsPage"));
   const BackfillHasVideoPage = lazy(() => import("./pages/admin/BackfillHasVideoPage"));
   const BackfillCollectionStatsPage = lazy(() => import("./pages/admin/BackfillCollectionStatsPage"));
@@ -145,7 +145,7 @@
                   path="/dashboard/admin/live-map"
                   element={
                     <ProtectedRoute allowedRoles={[USER_ROLES.ADMIN]}>
-                      <AdminLiveMapPage />
+                      <LiveMapPage />
                     </ProtectedRoute>
                   }
                 />
@@ -394,6 +394,15 @@
                   element={
                     <ProtectedRoute allowedRoles={[USER_ROLES.STAFF]}>
                       <StaffDocumentsPage />
+                    </ProtectedRoute>
+                  }
+                />
+
+                <Route
+                  path="/dashboard/staff/live-map"
+                  element={
+                    <ProtectedRoute allowedRoles={[USER_ROLES.STAFF]}>
+                      <LiveMapPage />
                     </ProtectedRoute>
                   }
                 />
