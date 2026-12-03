@@ -30,6 +30,7 @@ beforeEach(async () => {
     await setDoc(doc(db, "users/staff1"), { role: "staff", schemeIds: ["M3"] });
     await setDoc(doc(db, "users/clientM3"), { role: "client", schemeIds: ["M3"] });
     await setDoc(doc(db, "users/clientA47"), { role: "client", schemeIds: ["A47"] });
+    await setDoc(doc(db, "users/archivedM3"), { role: "client", schemeIds: ["M3"], isArchived: true });
     await setDoc(doc(db, "users/tpstaff"), { role: "thirdpartystaff", schemeIds: ["M3"] });
     await setDoc(doc(db, "incidentReports/r1"), { schemeIds: ["M3"] });
     await setDoc(doc(db, "clientOTPs/CODE1"), { isUsed: false });
@@ -43,6 +44,22 @@ describe("users", () => {
   });
   it("a user cannot change their own role", async () => {
     await assertFails(updateDoc(doc(as("clientM3"), "users/clientM3"), { role: "admin" }));
+  });
+});
+
+describe("archived users", () => {
+  it("are locked out of data even with a valid sign-in", async () => {
+    await assertFails(getDoc(doc(as("archivedM3"), "incidentReports/r1")));
+    await assertFails(getDoc(doc(as("archivedM3"), "cctvUptimeCache/M3_30d")));
+  });
+  it("can still read their own user doc, so the app can tell them why", async () => {
+    await assertSucceeds(getDoc(doc(as("archivedM3"), "users/archivedM3")));
+  });
+  it("cannot unarchive themselves", async () => {
+    await assertFails(updateDoc(doc(as("archivedM3"), "users/archivedM3"), { isArchived: false }));
+  });
+  it("a verified user with no user doc behaves as before (not treated as archived)", async () => {
+    await assertFails(getDoc(doc(as("nodoc"), "incidentReports/r1")));
   });
 });
 
