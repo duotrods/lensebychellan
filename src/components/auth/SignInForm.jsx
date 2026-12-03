@@ -71,6 +71,11 @@
           localStorage.removeItem("signin_attempts");
           localStorage.removeItem("signin_locked_until");
           const profile = await firestoreService.getUserDocument(user.uid);
+          // Archived: AuthContext signs them out; don't log a login or welcome them.
+          if (profile?.isArchived) {
+            toast.error("Your account has been archived. Please contact an administrator.");
+            return;
+          }
           // Fire-and-forget — don't block navigation for logging
           firestoreService.logUserLogin(user.uid, profile?.displayName, user.email, profile?.role).catch(console.error);
           toast.success("Welcome back!");

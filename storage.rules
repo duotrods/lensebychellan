@@ -5,9 +5,16 @@ service firebase.storage {
     // Helper: user is authenticated and email verified
     // Also requires two-factor on this sign-in (mfaAuthTime claim == auth_time,
     // set by the mfa Cloud Functions). See firestore.rules isMfaVerified().
+    // Archived users are locked out too (see firestore.rules isVerified()).
     function isVerified() {
       return request.auth != null && request.auth.token.email_verified == true
-        && request.auth.token.mfaAuthTime == request.auth.token.auth_time;
+        && request.auth.token.mfaAuthTime == request.auth.token.auth_time
+        && !isArchivedUser();
+    }
+
+    function isArchivedUser() {
+      let userPath = /databases/(default)/documents/users/$(request.auth.uid);
+      return firestore.exists(userPath) && firestore.get(userPath).data.get('isArchived', false) == true;
     }
 
     // Helper: get user's role from Firestore

@@ -10,8 +10,18 @@ service cloud.firestore {
     // Helper: user is authenticated AND has verified their email.
     // Applied to all data collections to prevent unverified accounts from
     // reading or writing operational data. (Phase 1 security fix)
+    // Archived users (users/{uid}.isArchived) are locked out of all of it. Their
+    // Firebase login still works, so the app's sign-out is only cosmetic.
+    // The users/{uid} read rule uses isSignedIn(), so they can still see why.
     function isVerified() {
-      return request.auth != null && request.auth.token.email_verified == true && isMfaVerified();
+      return request.auth != null && request.auth.token.email_verified == true && isMfaVerified()
+        && !isArchivedUser();
+    }
+
+    // False when the user doc is missing, so accounts without one behave as before.
+    function isArchivedUser() {
+      let userPath = /databases/$(database)/documents/users/$(request.auth.uid);
+      return exists(userPath) && get(userPath).data.get('isArchived', false) == true;
     }
 
     // Helper: the user passed two-factor authentication on THIS sign-in.
