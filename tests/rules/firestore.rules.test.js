@@ -5,7 +5,7 @@ import {
   assertFails,
   assertSucceeds,
 } from "@firebase/rules-unit-testing";
-import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
+import { addDoc, collection, doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
 
 let env;
 
@@ -60,6 +60,18 @@ describe("archived users", () => {
   });
   it("a verified user with no user doc behaves as before (not treated as archived)", async () => {
     await assertFails(getDoc(doc(as("nodoc"), "incidentReports/r1")));
+  });
+  it("cannot write a login log entry", async () => {
+    await assertFails(addDoc(collection(as("archivedM3"), "loginLogs"), { userId: "archivedM3" }));
+  });
+});
+
+describe("loginLogs", () => {
+  it("an active user can log their own login", async () => {
+    await assertSucceeds(addDoc(collection(as("clientM3"), "loginLogs"), { userId: "clientM3" }));
+  });
+  it("a user cannot log a login for someone else", async () => {
+    await assertFails(addDoc(collection(as("clientM3"), "loginLogs"), { userId: "staff1" }));
   });
 });
 
