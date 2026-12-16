@@ -22,6 +22,7 @@ import {
 } from "firebase/firestore";
 import { db } from "../config/firebase";
 import { referenceIdService } from "./referenceIdService";
+import { fillPage } from "../utils/documents";
 import {
   extractSchemeId,
   SCHEMES,
@@ -1080,24 +1081,30 @@ class StaffService {
   ) {
     try {
       const documentsRef = collection(db, "documents");
-      const constraints = [];
-      if (category) constraints.push(where("category", "==", category));
+      const filters = [];
+      if (category) filters.push(where("category", "==", category));
       if (schemeId)
-        constraints.push(where("schemeIds", "array-contains", schemeId));
-      constraints.push(orderBy("uploadedAt", "desc"));
-      if (cursor) constraints.push(startAfter(cursor));
-      constraints.push(limit(pageSize));
+        filters.push(where("schemeIds", "array-contains", schemeId));
 
-      const snapshot = await getDocs(query(documentsRef, ...constraints));
-      const documents = snapshot.docs
-        .map((d) => ({ id: d.id, ...d.data() }))
-        .filter((d) => d.deleted !== true);
-
-      return {
-        documents,
-        cursor: snapshot.docs[snapshot.docs.length - 1] || null,
-        hasMore: snapshot.docs.length === pageSize,
-      };
+      return await fillPage(
+        async (after, size) => {
+          const snapshot = await getDocs(
+            query(
+              documentsRef,
+              ...filters,
+              orderBy("uploadedAt", "desc"),
+              ...(after ? [startAfter(after)] : []),
+              limit(size),
+            ),
+          );
+          return snapshot.docs.map((d) => ({
+            cursor: d,
+            data: { id: d.id, ...d.data() },
+          }));
+        },
+        pageSize,
+        cursor,
+      );
     } catch (error) {
       console.error("Failed to get paginated documents:", error);
       return { documents: [], cursor: null, hasMore: false };
@@ -1105,22 +1112,38 @@ class StaffService {
   }
 
   /**
-   * Count documents matching an optional category/scheme filter, via a
-   * server-side aggregation (1 read regardless of collection size).
+   * Count of documents the admin can see: all matching, minus soft-deleted and demo ones.
+   * Server-side aggregations, so no documents are downloaded.
    */
   async getDocumentsCount({ category = null, schemeId = null } = {}) {
     try {
       const documentsRef = collection(db, "documents");
-      const constraints = [];
-      if (category) constraints.push(where("category", "==", category));
-      if (schemeId)
-        constraints.push(where("schemeIds", "array-contains", schemeId));
-      const q =
-        constraints.length > 0
-          ? query(documentsRef, ...constraints)
-          : documentsRef;
-      const snapshot = await getCountFromServer(q);
-      return snapshot.data().count;
+      const count = async (...extra) => {
+        const constraints = [...extra];
+        if (category) constraints.push(where("category", "==", category));
+        const snapshot = await getCountFromServer(
+          query(documentsRef, ...constraints),
+        );
+        return snapshot.data().count;
+      };
+      const inScheme = (id) => where("schemeIds", "array-contains", id);
+      const deleted = where("deleted", "==", true);
+
+      // A scheme filter never includes demo docs, so only "All Schemes" subtracts them.
+      if (schemeId) {
+        const [all, gone] = await Promise.all([
+          count(inScheme(schemeId)),
+          count(inScheme(schemeId), deleted),
+        ]);
+        return all - gone;
+      }
+      const [all, gone, demo, demoGone] = await Promise.all([
+        count(),
+        count(deleted),
+        count(inScheme(DEMO_SCHEME_ID)),
+        count(inScheme(DEMO_SCHEME_ID), deleted),
+      ]);
+      return all - gone - (demo - demoGone);
     } catch (error) {
       console.warn("Could not get documents count:", error);
       return 0;
