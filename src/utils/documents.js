@@ -1,4 +1,5 @@
 // Shared helpers for the Documents feature (staff upload + client view).
+import { DEMO_SCHEME_ID } from "./schemes";
 
 export const DOCUMENT_CATEGORIES = [
   "Reports",
@@ -77,4 +78,37 @@ export const formatDocumentDate = (uploadedAt) => {
     month: "short",
     year: "numeric",
   });
+};
+
+// Admin list: drops soft-deleted and demo-only docs, then applies the page filters.
+export const filterAdminDocuments = (
+  docs,
+  { category = "all", schemeId = "all", search = "" } = {},
+) => {
+  const term = search.trim().toLowerCase();
+  return docs.filter((d) => {
+    const ids = d.schemeIds?.length ? d.schemeIds : [d.schemeId];
+    return (
+      d.deleted !== true &&
+      !ids.every((id) => id === DEMO_SCHEME_ID) &&
+      (category === "all" || d.category === category) &&
+      (schemeId === "all" || ids.includes(schemeId)) &&
+      (d.title || "").toLowerCase().includes(term)
+    );
+  });
+};
+
+// Reads in batches until the page is full, so hidden (deleted/demo) docs don't leave it short.
+// Only asks for as many as are still missing: 10 reads per page, plus one per hidden doc.
+export const fillPage = async (fetchBatch, pageSize, cursor = null) => {
+  const documents = [];
+  let hasMore = true;
+  while (hasMore && documents.length < pageSize) {
+    const need = pageSize - documents.length;
+    const batch = await fetchBatch(cursor, need);
+    cursor = batch[batch.length - 1]?.cursor ?? cursor;
+    hasMore = batch.length === need;
+    documents.push(...filterAdminDocuments(batch.map((b) => b.data)));
+  }
+  return { documents, cursor, hasMore };
 };

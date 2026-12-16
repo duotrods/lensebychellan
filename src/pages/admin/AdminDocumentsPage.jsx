@@ -27,23 +27,15 @@ import {
   getDocumentType,
   formatFileSize,
   formatDocumentDate,
+  filterAdminDocuments,
 } from "../../utils/documents";
-import { SCHEMES, DEMO_SCHEME_ID } from "../../utils/schemes";
+import { SCHEMES } from "../../utils/schemes";
 
 // Non-demo schemes for the dropdown — mirrors StaffReportsPage.
 const getAvailableSchemes = () => SCHEMES.filter((s) => !s.isDemo);
 
 const PAGE_SIZE = 10;
 const SEARCH_LIMIT = 50; // bounded search — cost-capped instead of scanning everything
-
-// Demo scheme (DMO1) docs never surface in the admin view — mirrors StaffReportsPage.
-const excludeDemo = (docs) =>
-  docs.filter((d) => {
-    if (Array.isArray(d.schemeIds) && d.schemeIds.length > 0) {
-      return !d.schemeIds.every((id) => id === DEMO_SCHEME_ID);
-    }
-    return d.schemeId !== DEMO_SCHEME_ID;
-  });
 
 const FileIcon = ({ type, className }) => {
   if (type === "excel")
@@ -194,11 +186,7 @@ const AdminDocumentsPage = () => {
       cursorsRef.current[filterKey] ??= [null];
       const cursor = cursorsRef.current[filterKey][currentPage - 1] ?? null;
       const result = await staffService.getDocumentsPaginated(PAGE_SIZE, cursor, filters);
-      return {
-        documents: excludeDemo(result.documents),
-        cursor: result.cursor,
-        hasMore: result.hasMore,
-      };
+      return result;
     },
     enabled: !isSearchMode,
   });
@@ -226,9 +214,7 @@ const AdminDocumentsPage = () => {
     queryKey: ["documentsSearch", debouncedSearch, filterCategory, filterScheme],
     queryFn: async () => {
       const result = await staffService.getDocumentsPaginated(SEARCH_LIMIT, null, filters);
-      return excludeDemo(result.documents).filter((d) =>
-        (d.title || "").toLowerCase().includes(debouncedSearch.toLowerCase()),
-      );
+      return filterAdminDocuments(result.documents, { search: debouncedSearch });
     },
     enabled: isSearchMode,
   });
@@ -255,16 +241,16 @@ const AdminDocumentsPage = () => {
     if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
     if (!value.trim()) {
       setDebouncedSearch("");
+      setCurrentPage(1);
       return;
     }
     searchDebounceRef.current = setTimeout(() => {
       setDebouncedSearch(value);
+      setCurrentPage(1);
     }, 300);
   };
 
-  const handleNextPage = () => {
-    if (pageQuery.data?.hasMore) setCurrentPage((p) => p + 1);
-  };
+  const handleNextPage = () => setCurrentPage((p) => p + 1);
 
   const handlePrevPage = () => {
     if (currentPage > 1) setCurrentPage((p) => p - 1);
@@ -281,7 +267,8 @@ const AdminDocumentsPage = () => {
       // let the affected queries re-fetch cleanly instead of risking a
       // phantom or skipped row.
       cursorsRef.current = {};
-      queryClient.invalidateQueries({ queryKey: ["documents"] });
+      setCurrentPage(1); // page N has no cursor any more
+      queryClient.resetQueries({ queryKey: ["documents"] });
       queryClient.invalidateQueries({ queryKey: ["documentsCount"] });
       queryClient.invalidateQueries({ queryKey: ["documentsSearch"] });
     } catch (error) {
@@ -292,11 +279,15 @@ const AdminDocumentsPage = () => {
     }
   };
 
-  const currentDocs = isSearchMode ? (searchQuery.data ?? []) : (pageQuery.data?.documents ?? []);
+  const searchResults = searchQuery.data ?? [];
+  const currentDocs = isSearchMode
+    ? searchResults.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
+    : (pageQuery.data?.documents ?? []);
   const isLoading = isSearchMode ? searchQuery.isFetching : pageQuery.isFetching;
-  const hasMore = pageQuery.data?.hasMore ?? false;
-  const totalCount = countQuery.data ?? 0;
+  const totalCount = isSearchMode ? searchResults.length : (countQuery.data ?? 0);
   const totalPages = Math.ceil(totalCount / PAGE_SIZE);
+  // Falls back to the fetch's own flag if the count failed.
+  const hasMore = totalCount > 0 ? currentPage < totalPages : (pageQuery.data?.hasMore ?? false);
 
   return (
     <AdminSidebarLayout>
@@ -358,8 +349,8 @@ const AdminDocumentsPage = () => {
             <FontAwesomeIcon icon={faFilter} className="w-4 h-4" />
             <span>
               {isSearchMode
-                ? `${currentDocs.length} result${currentDocs.length !== 1 ? "s" : ""} for "${search}"${
-                    currentDocs.length === SEARCH_LIMIT
+                ? `${searchResults.length} result${searchResults.length !== 1 ? "s" : ""} for "${search}"${
+                    searchResults.length === SEARCH_LIMIT
                       ? ` (showing top ${SEARCH_LIMIT} — refine your search)`
                       : ""
                   }`
@@ -472,8 +463,7 @@ const AdminDocumentsPage = () => {
                 </table>
               </div>
 
-              {/* Pagination — hidden while searching */}
-              {!isSearchMode && (currentPage > 1 || hasMore) && (
+              {/* Pagination */}
                 <div className="flex items-center justify-between p-4 border-t">
                   <p className="text-sm text-gray-600">
                     Page {currentPage}
@@ -501,7 +491,6 @@ const AdminDocumentsPage = () => {
                     </button>
                   </div>
                 </div>
-              )}
             </>
           )}
         </div>
