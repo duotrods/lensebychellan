@@ -21,6 +21,8 @@ import {
   DEMO_SCHEME_ID,
   NO_SCHEME_ID,
   hasDefaultAccess,
+  getCheckSheetFilter,
+  getCheckSheetSets,
 } from "../schemes";
 
 describe("extractSchemeId", () => {
@@ -213,5 +215,23 @@ describe("staff assigned before the restriction flag existed", () => {
   });
   it("keeps default access with nothing assigned", () => {
     expect(hasDefaultAccess({ role: "staff" })).toBe(true);
+  });
+});
+
+describe("check sheet visibility", () => {
+  const staff = (schemeIds) => ({ role: "staff", schemeIds });
+  it("shows only sheets inside the viewer's schemes, however many", () => {
+    const canSee = getCheckSheetFilter(staff(["M3", "A47", "A417"]));
+    expect(canSee({ schemeIds: ["A417", "M3"] })).toBe(true);
+    expect(canSee({ schemeIds: ["M3", "A452"] })).toBe(false);
+    expect(canSee({})).toBe(false);
+  });
+  it("queries every combination once, sorted", () => {
+    expect(getCheckSheetSets(staff(["M3", "A47"]))).toEqual([["A47"], ["M3"], ["A47", "M3"]]);
+    expect(getCheckSheetSets(staff(["M3", "A47", "A417", "A452"]))).toHaveLength(15);
+  });
+  it("adds no limit for default-access staff", () => {
+    expect(getCheckSheetFilter({ role: "staff" })).toBeNull();
+    expect(getCheckSheetSets({ role: "staff" })).toBeNull();
   });
 });

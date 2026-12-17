@@ -28,6 +28,12 @@ import StatCard from "../common/StatCard";
     isDemoUser,
     DEMO_SCHEME_ID,
     getViewerReadScope,
+    getCheckSheetFilter,
+    getCheckSheetSets,
+    normalizeSchemeIds,
+    getInternalSchemeIds,
+    getSchemeById,
+    getThirdPartySchemeById,
   } from "../../utils/schemes";
   import { getStaffBasePath } from "../../utils/constants";
 
@@ -42,6 +48,8 @@ import StatCard from "../common/StatCard";
     // all internal (non-demo, non-TP) schemes; demo → demo scheme. This keeps
     // third-party forms out of the real-staff list, counts, and search.
     const schemeScope = getViewerReadScope(userProfile);
+    const sheetFilter = getCheckSheetFilter(userProfile);
+    const sheetSets = getCheckSheetSets(userProfile);
     // Check if notice board has been shown in this session
     const [showNoticeBoard, setShowNoticeBoard] = useState(() => {
       const hasSeenNotice = sessionStorage.getItem("hasSeenNoticeBoard");
@@ -147,6 +155,7 @@ import StatCard from "../common/StatCard";
             formsPerPage,
             effectiveCursors,
             schemeScope,
+            sheetSets,
           );
           rawForms = result.forms;
           newCursors = result.cursors;
@@ -164,6 +173,7 @@ import StatCard from "../common/StatCard";
             formsPerPage,
             effectiveTypeCursor,
             schemeScope,
+            sheetSets,
           );
           rawForms = result.forms;
           newTypeCursor = result.lastDoc;
@@ -224,7 +234,7 @@ import StatCard from "../common/StatCard";
 
     const loadTotalCount = async () => {
       try {
-        const count = await staffService.getAllFormsCount(schemeScope);
+        const count = await staffService.getAllFormsCount(schemeScope, sheetSets);
         setTotalCount(count);
       } catch (error) {
         console.warn("Could not load total count:", error);
@@ -233,7 +243,7 @@ import StatCard from "../common/StatCard";
 
     const loadStatCounts = async () => {
       try {
-        const counts = await staffService.getAllFormsCountByType(schemeScope);
+        const counts = await staffService.getAllFormsCountByType(schemeScope, sheetSets);
         setStats(counts);
       } catch (error) {
         console.warn("Could not load stat counts:", error);
@@ -272,6 +282,7 @@ import StatCard from "../common/StatCard";
             lastDocs,
             null,
             schemeScope,
+            sheetFilter,
           );
         if (myCount !== searchCounterRef.current) return; // stale
         searchPageCacheRef.current[page] = { results, lastDocs: newLastDocs, hasMore };
@@ -313,7 +324,7 @@ import StatCard from "../common/StatCard";
       loadDashboardData(true, newType);
       if (newType !== "all") {
         try {
-          const count = await staffService.getFormCountForType(newType, schemeScope);
+          const count = await staffService.getFormCountForType(newType, schemeScope, sheetSets);
           setTypeCount(count);
         } catch {
           setTypeCount(0);
@@ -411,9 +422,14 @@ import StatCard from "../common/StatCard";
         if (schemes.length === 1) return schemes[0];
         return schemes.join(", ");
       }
-      // For CCTV Check Sheet - covers all schemes
+      // A check sheet covers what its author could access at the time
       if (form.type === "CCTV Check Sheet") {
-        return "All Schemes";
+        const ids = normalizeSchemeIds(form);
+        if (!ids.length || ids.includes("all-schemes") || getInternalSchemeIds().every((id) => ids.includes(id))) {
+          return "All Schemes";
+        }
+        const names = ids.map((id) => (getSchemeById(id) || getThirdPartySchemeById(id))?.shortName || id);
+        return names.length > 2 ? `${names.slice(0, 2).join(", ")} +${names.length - 2} more` : names.join(", ");
       }
       // For Incident Report and Asset Damage - single scheme field
       return form.scheme || "N/A";

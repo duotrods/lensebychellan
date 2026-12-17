@@ -188,6 +188,32 @@ export const hasDefaultAccess = (u) =>
 // Matches no document. An empty scope would be read by the queries as "no filter".
 export const NO_SCHEME_ID = "__none__";
 
+// A check sheet is tagged with every scheme its author could access. Restricted staff
+// see only sheets made up entirely of their own schemes.
+const isSheetRestricted = (u) => isRestrictedStaff(u) && !isDemoUser(u);
+
+// Every schemeIds value such a sheet can have, for Firestore `in` queries. null = no limit.
+// Sheets are saved sorted, so each combination is listed once.
+// shortcut: doubles with each scheme (8 schemes = 255 values, 9 queries); past about 10,
+// store a per-sheet key instead.
+export const getCheckSheetSets = (userProfile) => {
+  if (!isSheetRestricted(userProfile)) return null;
+  return [...getViewerReadScope(userProfile)]
+    .sort()
+    .reduce((sets, id) => [...sets, ...sets.map((set) => [...set, id])], [[]])
+    .slice(1);
+};
+
+// The same rule for a sheet already loaded (search, direct links).
+export const getCheckSheetFilter = (userProfile) => {
+  if (!isSheetRestricted(userProfile)) return null;
+  const scope = getViewerReadScope(userProfile);
+  return (form) => {
+    const ids = normalizeSchemeIds(form);
+    return ids.length > 0 && ids.every((id) => scope.includes(id));
+  };
+};
+
 // Returns the scheme-ID array a *staff-side* viewer is scoped to for forms,
 // counts, search, and live feeds. (Admin views are intentionally unscoped and
 // do not call this.)

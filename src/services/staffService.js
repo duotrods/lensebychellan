@@ -2012,7 +2012,7 @@ class StaffService {
    * @param {object} cursors - Cursors for each collection type
    * @returns {Promise<{forms: Array, cursors: object, hasMore: boolean}>}
    */
-  async getAllFormsPaginated(pageSize = 10, cursors = {}, schemeIds = null) {
+  async getAllFormsPaginated(pageSize = 10, cursors = {}, schemeIds = null, sheetSets = null) {
     try {
       // Fetch pageSize from each type so the merged result is truly chronological
       const perTypeLimit = pageSize;
@@ -2029,6 +2029,7 @@ class StaffService {
           perTypeLimit,
           cursors.cctv,
           schemeIds,
+          sheetSets,
         ),
         this.fetchPaginatedForms(
           "incidentReports",
@@ -2133,6 +2134,7 @@ class StaffService {
     pageSize = 10,
     lastDoc = null,
     schemeId = null,
+    sheetSets = null,
   ) {
     const configMap = {
       "cctv-check": { collection: "cctvCheckForms", label: "CCTV Check Sheet" },
@@ -2156,6 +2158,7 @@ class StaffService {
         pageSize,
         lastDoc,
         schemeId,
+        sheetSets,
       );
       const forms = result.docs.map(({ _firestoreDoc, ...f }) => ({
         ...f,
@@ -2171,38 +2174,52 @@ class StaffService {
   /**
    * Helper method to fetch paginated documents from a collection
    */
+  // One constraint list per query to run. Firestore `in` takes at most 30 values.
+  _formScopes(collectionName, schemeIds, sheetSets) {
+    if (sheetSets && collectionName === "cctvCheckForms") {
+      return Array.from({ length: Math.ceil(sheetSets.length / 30) }, (_, i) => [
+        where("schemeIds", "in", sheetSets.slice(i * 30, i * 30 + 30)),
+      ]);
+    }
+    return [schemeIds?.length ? [where("schemeIds", "array-contains-any", schemeIds)] : []];
+  }
+
   async fetchPaginatedForms(
     collectionName,
     limitCount,
     lastDoc,
     schemeIds = null,
+    sheetSets = null,
   ) {
     try {
       const collectionRef = collection(db, collectionName);
-      // Build query constraints: optional scheme filter + orderBy + optional cursor + limit
-      const constraints = [];
-      if (schemeIds && schemeIds.length > 0) {
-        constraints.push(where("schemeIds", "array-contains-any", schemeIds));
-      }
-      constraints.push(orderBy("createdAt", "desc"));
-      if (lastDoc) {
-        constraints.push(startAfter(lastDoc));
-      }
-      constraints.push(limit(limitCount));
-
-      const q = query(collectionRef, ...constraints);
-
-      const snapshot = await getDocs(q);
-      const docs = snapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-        _firestoreDoc: doc, // Keep raw snapshot for cursor tracking
-      }));
+      // Usually one query; a restricted viewer with many schemes needs several.
+      const snapshots = await Promise.all(
+        this._formScopes(collectionName, schemeIds, sheetSets).map((scope) =>
+          getDocs(
+            query(
+              collectionRef,
+              ...scope,
+              orderBy("createdAt", "desc"),
+              ...(lastDoc ? [startAfter(lastDoc)] : []),
+              limit(limitCount),
+            ),
+          ),
+        ),
+      );
+      const time = (d) => d.data().createdAt?.toMillis?.() ?? 0;
+      const merged = snapshots.flatMap((s) => s.docs);
+      if (snapshots.length > 1) merged.sort((a, b) => time(b) - time(a));
+      const page = merged.slice(0, limitCount);
 
       return {
-        docs,
-        lastDoc: snapshot.docs[snapshot.docs.length - 1] || null,
-        hasMore: snapshot.docs.length === limitCount,
+        docs: page.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+          _firestoreDoc: doc, // Keep raw snapshot for cursor tracking
+        })),
+        lastDoc: page[page.length - 1] || null,
+        hasMore: merged.length > limitCount || snapshots.some((s) => s.docs.length === limitCount),
       };
     } catch (error) {
       console.error(`Error fetching from ${collectionName}:`, error);
@@ -2292,7 +2309,15 @@ class StaffService {
    * `schemeIds array-contains-any`, so the count matches exactly what the list
    * query returns. Falls back to the cached non-demo aggregate if no scope.
    */
-  countForScope(collectionName, schemeScope) {
+  async countForScope(collectionName, schemeScope, sheetSets = null) {
+    if (sheetSets && collectionName === "cctvCheckForms") {
+      const snaps = await Promise.all(
+        this._formScopes(collectionName, schemeScope, sheetSets).map((scope) =>
+          getCountFromServer(query(collection(db, collectionName), ...scope)),
+        ),
+      );
+      return snaps.reduce((total, snap) => total + snap.data().count, 0);
+    }
     if (schemeScope && schemeScope.length > 0) {
       return this.getCollectionCountServerBySchemeIds(
         collectionName,
@@ -2306,9 +2331,9 @@ class StaffService {
    * Get total count of all forms, scoped to the viewer's scheme set.
    * schemeScope: array of scheme IDs (see countForScope).
    */
-  async getAllFormsCount(schemeScope = null) {
+  async getAllFormsCount(schemeScope = null, sheetSets = null) {
     try {
-      const countFn = (col) => this.countForScope(col, schemeScope);
+      const countFn = (col) => this.countForScope(col, schemeScope, sheetSets);
 
       const [
         cctvCount,
@@ -2337,9 +2362,9 @@ class StaffService {
    * Get count per form type (for stat cards), scoped to the viewer's scheme set.
    * schemeScope: array of scheme IDs (see countForScope).
    */
-  async getAllFormsCountByType(schemeScope = null) {
+  async getAllFormsCountByType(schemeScope = null, sheetSets = null) {
     try {
-      const countFn = (col) => this.countForScope(col, schemeScope);
+      const countFn = (col) => this.countForScope(col, schemeScope, sheetSets);
 
       const [
         cctvCount,
@@ -2378,7 +2403,7 @@ class StaffService {
    * scoped to the viewer's scheme set.
    * schemeScope: array of scheme IDs (see countForScope).
    */
-  async getFormCountForType(formType, schemeScope = null) {
+  async getFormCountForType(formType, schemeScope = null, sheetSets = null) {
     const collectionMap = {
       "cctv-check": "cctvCheckForms",
       incident: "incidentReports",
@@ -2388,7 +2413,7 @@ class StaffService {
     };
     const collectionName = collectionMap[formType];
     if (!collectionName) return 0;
-    return await this.countForScope(collectionName, schemeScope);
+    return await this.countForScope(collectionName, schemeScope, sheetSets);
   }
 
   /**
@@ -2531,6 +2556,7 @@ class StaffService {
     lastDocs = {},
     collections = null,
     schemeScope = null,
+    sheetFilter = null,
   ) {
     const raw = searchTerm.trim();
     if (!raw) return { results: [], lastDocs: {}, hasMore: false };
@@ -2599,7 +2625,9 @@ class StaffService {
       })
     );
 
-    const allDocs = perCollectionResults.flat().filter(inScope);
+    const allDocs = perCollectionResults
+      .flat()
+      .filter((d) => inScope(d) && (d._key !== "cctv" || !sheetFilter || sheetFilter(d)));
 
     // Sort by createdAt desc
     allDocs.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
