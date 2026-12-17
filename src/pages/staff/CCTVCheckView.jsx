@@ -14,12 +14,12 @@ import { getStaffBasePath } from "../../utils/constants";
 import { staffService } from "../../services/staffService";
 import StaffSidebarLayout from "../../components/layout/StaffSidebarLayout";
 import { generateReportPDF } from "../../utils/pdfGenerator";
-import { THIRD_PARTY_SCHEMES } from "../../utils/schemes";
+import { THIRD_PARTY_SCHEMES, getCheckSheetFilter } from "../../utils/schemes";
 
 const CCTVCheckView = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { role } = useAuth();
+  const { role, userProfile } = useAuth();
   const basePath = getStaffBasePath(role);
   const [form, setForm] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -35,7 +35,8 @@ const CCTVCheckView = () => {
       const forms = await staffService.getCCTVCheckForms(null);
       const foundForm = forms.find((f) => f.id === id);
 
-      if (foundForm) {
+      const canSee = getCheckSheetFilter(userProfile);
+      if (foundForm && (!canSee || canSee(foundForm))) {
         setForm(foundForm);
       } else {
         toast.error("Form not found");

@@ -1,6 +1,20 @@
 {
   "indexes": [
     {
+      "collectionGroup": "cctvCheckForms",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "schemeIds",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
       "collectionGroup": "incidentReports",
       "queryScope": "COLLECTION",
       "fields": [

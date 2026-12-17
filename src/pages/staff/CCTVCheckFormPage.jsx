@@ -6,7 +6,7 @@ import { faArrowLeft } from "@fortawesome/free-solid-svg-icons";
 import { useAuth } from "../../hooks/useAuth";
 import { staffService } from "../../services/staffService";
 import StaffSidebarLayout from "../../components/layout/StaffSidebarLayout";
-import { getViewerSchemeScope } from "../../utils/schemes";
+import { getViewerSchemeScope, getCheckSheetFilter } from "../../utils/schemes";
 import { getStaffBasePath } from "../../utils/constants";
 
 import chellanlogo from "../../assets/chellanpng.png";
@@ -51,7 +51,8 @@ const CCTVCheckFormPage = () => {
       const forms = await staffService.getCCTVCheckForms(null);
       const form = forms.find((f) => f.id === editId);
 
-      if (form) {
+      const canSee = getCheckSheetFilter(userProfile);
+      if (form && (!canSee || canSee(form))) {
         setFormData({
           firstName: form.firstName
             ? form.lastName
@@ -98,7 +99,8 @@ const CCTVCheckFormPage = () => {
         firstName: formData.firstName.trim(),
         certified: true,
         certificationText: CERTIFICATION_TEXT,
-        schemeIds: getViewerSchemeScope(userProfile),
+        // Sorted so restricted staff can be matched exactly (see getCheckSheetSets)
+        schemeIds: [...getViewerSchemeScope(userProfile)].sort(),
       };
 
       if (editId) {
