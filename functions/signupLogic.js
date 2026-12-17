@@ -53,6 +53,11 @@ function buildUserDoc({ uid, email, role, input, codeData, kind, now }) {
     isActive: true,
     canCreateAdmins: false,
   };
+  // New staff start with no schemes; an admin assigns them.
+  if (role === "staff") {
+    doc.schemeIds = [];
+    doc.schemesRestricted = true;
+  }
   if (kind.scheme) {
     doc.schemeIds = [codeData.schemeId];
     doc.schemeNames = { [codeData.schemeId]: codeData.schemeName };

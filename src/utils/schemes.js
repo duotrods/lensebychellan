@@ -178,15 +178,30 @@ export const getThirdPartyCompanies = () => [
   ...new Set(THIRD_PARTY_SCHEMES.map((s) => s.company)),
 ];
 
+// Any assigned scheme limits a staff member to their list. schemesRestricted keeps
+// the limit when the list is emptied.
+const isRestrictedStaff = (u) =>
+  u?.role === "staff" && (u.schemesRestricted === true || normalizeSchemeIds(u).length > 0);
+// Staff with no limit see every internal scheme.
+export const hasDefaultAccess = (u) =>
+  u?.role === "staff" && !isRestrictedStaff(u) && !isDemoUser(u);
+// Matches no document. An empty scope would be read by the queries as "no filter".
+export const NO_SCHEME_ID = "__none__";
+
 // Returns the scheme-ID array a *staff-side* viewer is scoped to for forms,
 // counts, search, and live feeds. (Admin views are intentionally unscoped and
 // do not call this.)
 // - Demo users: only the demo scheme
 // - TP Staff/LiveOp/CCTVOp: all schemes belonging to their company
-// - Real staff: all internal (non-demo) schemes
+// - Restricted staff: only their assigned schemeIds
+// - Other real staff: all internal (non-demo) schemes
 export const getViewerSchemeScope = (userProfile) => {
   if (!userProfile) return getInternalSchemeIds();
   if (isDemoUser(userProfile)) return [DEMO_SCHEME_ID];
+  if (isRestrictedStaff(userProfile)) {
+    const ids = normalizeSchemeIds(userProfile);
+    return ids.length > 0 ? ids : [NO_SCHEME_ID];
+  }
   const tpStaffRoles = [
     "thirdpartystaff",
     "thirdpartyliveoperator",
@@ -215,7 +230,7 @@ export const getViewerReadScope = (userProfile) => {
 
   // Archived schemes stay readable for the viewers who could see them while active
   const internalIds = new Set(getInternalSchemeIds());
-  if (scope.length > 0 && scope.every((id) => internalIds.has(id))) {
+  if (!isRestrictedStaff(userProfile) && scope.length > 0 && scope.every((id) => internalIds.has(id))) {
     extra.push(...ARCHIVED_SCHEMES.filter((s) => !s.isDemo).flatMap((s) => [s.id, ...(s.legacyIds || [])]));
   } else if (userProfile?.company) {
     extra.push(
@@ -230,7 +245,8 @@ export const getViewerReadScope = (userProfile) => {
 // - TP Staff/LiveOp/CCTVOp: all schemes belonging to their company (via userProfile.company)
 // - TP Client: only their assigned schemeIds array (admin-assigned)
 // - Client: only their assigned schemeIds array (admin-assigned)
-// - Internal staff: all non-demo schemes
+// - Restricted internal staff: only their assigned schemeIds
+// - Other internal staff: all non-demo schemes
 export const getSchemesForUser = (userProfile) => {
   if (!userProfile) return [];
   if (isDemoUser(userProfile)) {
@@ -258,6 +274,10 @@ export const getSchemesForUser = (userProfile) => {
       userProfile.schemeIds ||
       (userProfile.schemeId ? [userProfile.schemeId] : []);
     return SCHEMES.filter((s) => assignedIds.includes(s.id));
+  }
+  if (isRestrictedStaff(userProfile)) {
+    const assignedIds = normalizeSchemeIds(userProfile);
+    return SCHEMES.filter((s) => !s.isDemo && assignedIds.includes(s.id));
   }
   return SCHEMES.filter((s) => !s.isDemo);
 };

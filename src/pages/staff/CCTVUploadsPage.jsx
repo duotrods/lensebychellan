@@ -17,7 +17,9 @@ import { toast } from "react-hot-toast";
 import {
   isDemoUser,
   DEMO_SCHEME_ID,
-  SCHEMES,
+  getSchemesForUser,
+  getViewerReadScope,
+  hasDefaultAccess,
   extractSchemeId,
 } from "../../utils/schemes";
 
@@ -65,7 +67,8 @@ const CCTVUploadsPage = () => {
           return uploadSchemeId === DEMO_SCHEME_ID;
         } else {
           // Real staff: exclude demo uploads
-          return uploadSchemeId !== DEMO_SCHEME_ID;
+          return uploadSchemeId !== DEMO_SCHEME_ID &&
+            (hasDefaultAccess(userProfile) || getViewerReadScope(userProfile).includes(uploadSchemeId));
         }
       });
 
@@ -267,9 +270,7 @@ const CCTVUploadsPage = () => {
                     required
                   >
                     <option value="">Please Select</option>
-                    {SCHEMES.filter((scheme) =>
-                      isDemoUser(userProfile) ? scheme.isDemo : !scheme.isDemo,
-                    ).map((scheme) => (
+                    {getSchemesForUser(userProfile).map((scheme) => (
                       <option key={scheme.id} value={scheme.fullName}>
                         {scheme.fullName}
                       </option>

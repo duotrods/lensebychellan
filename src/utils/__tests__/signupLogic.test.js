@@ -57,6 +57,10 @@ describe("buildUserDoc", () => {
     expect(d.activeSchemeId).toBe("M3");
     expect(d.canCreateAdmins).toBe(false);
   });
+  it("starts new staff with no schemes", () => {
+    const d = buildUserDoc({ uid: "u1", email: "a@b.c", role: "staff", input: {}, codeData: {}, kind: SIGNUP_ROLES.staff, now: "T" });
+    expect(d).toMatchObject({ schemeIds: [], schemesRestricted: true });
+  });
   it("takes company from a third-party code", () => {
     const d = buildUserDoc({
       uid: "u1", email: "a@b.c", role: "thirdpartystaff", input: { company: "Evil Ltd" },

@@ -5,6 +5,7 @@ import { firestoreService } from "../../services/firestoreService";
 import { useAuth } from "../../hooks/useAuth";
 import { SCHEMES, THIRD_PARTY_SCHEMES } from "../../utils/schemes";
 import StaffSchemeAssignment from "./lenseAssist/StaffSchemeAssignment";
+import LogoutConfirmModal from "../layout/LogoutConfirmModal";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faBuilding,
@@ -40,6 +41,8 @@ const SchemeAssignment = () => {
   const [formData, setFormData] = useState({ schemeId: "", schemeName: "" });
   const [currentPage, setCurrentPage] = useState(1);
   const [actionLoading, setActionLoading] = useState(false);
+  const [pendingRemove, setPendingRemove] = useState(null); // { user, schemeId }
+  const [pendingArchive, setPendingArchive] = useState(null); // user to archive or unarchive
   const usersPerPage = 10;
 
   // Cursor for each page, per role: cursorsRef.current[role][i] is the lastDoc
@@ -166,8 +169,8 @@ const SchemeAssignment = () => {
     }
   };
 
-  const handleRemoveScheme = async (user, schemeId) => {
-    if (!confirm(`Remove scheme ${schemeId} from ${user.displayName}?`)) return;
+  const handleRemoveScheme = async () => {
+    const { user, schemeId } = pendingRemove;
     setActionLoading(true);
     try {
       await firestoreService.removeSchemeFromUser(user.uid, schemeId, userProfile.uid);
@@ -182,6 +185,7 @@ const SchemeAssignment = () => {
       }
     } finally {
       setActionLoading(false);
+      setPendingRemove(null);
     }
   };
 
@@ -213,7 +217,6 @@ const SchemeAssignment = () => {
   };
 
   const handleArchiveUser = async (user) => {
-    if (!confirm(`Archive user ${user.displayName}? They will not be able to log in.`)) return;
     setActionLoading(true);
     try {
       await firestoreService.archiveUser(user.uid, userProfile.uid);
@@ -228,7 +231,6 @@ const SchemeAssignment = () => {
   };
 
   const handleUnarchiveUser = async (user) => {
-    if (!confirm(`Unarchive user ${user.displayName}? They will be able to log in again.`)) return;
     setActionLoading(true);
     try {
       await firestoreService.unarchiveUser(user.uid, userProfile.uid);
@@ -240,6 +242,11 @@ const SchemeAssignment = () => {
     } finally {
       setActionLoading(false);
     }
+  };
+
+  const handleConfirmArchive = async () => {
+    await (pendingArchive.isArchived ? handleUnarchiveUser : handleArchiveUser)(pendingArchive);
+    setPendingArchive(null);
   };
 
   const totalPages = Math.ceil(totalCount / usersPerPage);
@@ -487,7 +494,7 @@ const SchemeAssignment = () => {
                                   <span>{user.schemeNames?.[sid] || sid}</span>
                                   {effectiveSchemeIds.length > 1 && user.schemeIds?.includes(sid) && (
                                     <button
-                                      onClick={() => handleRemoveScheme(user, sid)}
+                                      onClick={() => setPendingRemove({ user, schemeId: sid })}
                                       disabled={actionLoading || loading}
                                       className="ml-1 hover:text-red-600 transition-colors"
                                       title="Remove scheme"
@@ -536,7 +543,7 @@ const SchemeAssignment = () => {
                             )}
                             {user.isArchived ? (
                               <button
-                                onClick={() => handleUnarchiveUser(user)}
+                                onClick={() => setPendingArchive(user)}
                                 disabled={actionLoading || loading}
                                 className="flex items-center gap-1 px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white rounded text-sm transition-colors"
                               >
@@ -545,7 +552,7 @@ const SchemeAssignment = () => {
                               </button>
                             ) : (
                               <button
-                                onClick={() => handleArchiveUser(user)}
+                                onClick={() => setPendingArchive(user)}
                                 disabled={actionLoading || loading}
                                 className="flex items-center gap-1 px-3 py-1 bg-gray-500 hover:bg-gray-600 text-white rounded text-sm transition-colors"
                               >
@@ -761,6 +768,32 @@ const SchemeAssignment = () => {
             </form>
           </div>
         </div>
+      )}
+
+      {pendingArchive && (
+        <LogoutConfirmModal
+          icon={pendingArchive.isArchived ? faBoxOpen : faBoxArchive}
+          title={pendingArchive.isArchived ? "Unarchive user?" : "Archive user?"}
+          message={pendingArchive.isArchived
+            ? `${pendingArchive.displayName} will be able to log in again.`
+            : `${pendingArchive.displayName} will not be able to log in.`}
+          confirmLabel={pendingArchive.isArchived ? "Unarchive" : "Archive"}
+          busyLabel={pendingArchive.isArchived ? "Unarchiving..." : "Archiving..."}
+          onConfirm={handleConfirmArchive}
+          onCancel={() => setPendingArchive(null)}
+        />
+      )}
+
+      {pendingRemove && (
+        <LogoutConfirmModal
+          icon={faTrashCan}
+          title="Remove scheme?"
+          message={`Are you sure you want to remove ${pendingRemove.user.schemeNames?.[pendingRemove.schemeId] || pendingRemove.schemeId} from ${pendingRemove.user.displayName}?`}
+          confirmLabel="Remove"
+          busyLabel="Removing..."
+          onConfirm={handleRemoveScheme}
+          onCancel={() => setPendingRemove(null)}
+        />
       )}
     </div>
   );
