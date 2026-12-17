@@ -33,8 +33,8 @@ export const MULTI_SCHEME_ROLES = new Set([
   USER_ROLES.THIRDPARTYCCTVOPERATOR,
 ]);
 
-// Roles an admin can assign schemes to. Staff are included for record-keeping only:
-// internal staff are not limited to their assigned schemes (see getViewerSchemeScope).
+// Roles an admin can assign schemes to. Staff are limited to them once schemesRestricted
+// is set (see getViewerSchemeScope).
 export const SCHEME_ASSIGNABLE_ROLES = new Set([...MULTI_SCHEME_ROLES, USER_ROLES.STAFF]);
 
 export const canModifyRole = (userRole, targetRole) => {

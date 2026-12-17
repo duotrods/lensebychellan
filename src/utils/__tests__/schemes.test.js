@@ -19,6 +19,8 @@ import {
   THIRD_PARTY_SCHEMES,
   CAMERA_OPTIONS_BY_SCHEME,
   DEMO_SCHEME_ID,
+  NO_SCHEME_ID,
+  hasDefaultAccess,
 } from "../schemes";
 
 describe("extractSchemeId", () => {
@@ -187,5 +189,29 @@ describe("isStaticSchemeId", () => {
     expect(isStaticSchemeId("A66-WJ")).toBe(true);
     setSchemes([{ id: "N1", type: "internal", fullName: "N1 New - Acme" }]);
     expect(isStaticSchemeId("N1")).toBe(false);
+  });
+});
+
+describe("restricted staff", () => {
+  const staff = (schemeIds) => ({ role: "staff", schemesRestricted: true, schemeIds });
+  it("sees nothing with no schemes, not everything", () => {
+    expect(getViewerReadScope(staff([]))).toEqual([NO_SCHEME_ID]);
+    expect(getSchemesForUser(staff([]))).toEqual([]);
+  });
+  it("sees only assigned schemes", () => {
+    expect(getViewerSchemeScope(staff(["M3"]))).toEqual(["M3"]);
+    expect(getViewerReadScope(staff(["M3"]))).not.toContain("A47");
+    expect(getSchemesForUser(staff(["M3"])).map((s) => s.id)).toEqual(["M3"]);
+  });
+});
+
+describe("staff assigned before the restriction flag existed", () => {
+  it("is limited to the assigned schemes", () => {
+    const u = { role: "staff", schemeIds: ["M3"] };
+    expect(getViewerSchemeScope(u)).toEqual(["M3"]);
+    expect(hasDefaultAccess(u)).toBe(false);
+  });
+  it("keeps default access with nothing assigned", () => {
+    expect(hasDefaultAccess({ role: "staff" })).toBe(true);
   });
 });

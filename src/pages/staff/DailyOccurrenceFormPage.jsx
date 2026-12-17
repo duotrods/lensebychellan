@@ -6,7 +6,7 @@ import { faArrowLeft, faXmark, faPlus } from "@fortawesome/free-solid-svg-icons"
 import { useAuth } from "../../hooks/useAuth";
 import { staffService } from "../../services/staffService";
 import StaffSidebarLayout from "../../components/layout/StaffSidebarLayout";
-import { isDemoUser, getSchemesForUser } from "../../utils/schemes";
+import { getSchemesForUser, hasDefaultAccess } from "../../utils/schemes";
 import { isAnyThirdParty } from "../../utils/roleHelpers";
 import { getStaffBasePath } from "../../utils/constants";
 
@@ -283,7 +283,7 @@ const DailyOccurrenceFormPage = () => {
                         required
                       >
                         <option value="">Please Select</option>
-                        {!isDemoUser(userProfile) && !isThirdParty && (
+                        {hasDefaultAccess(userProfile) && (
                           <option value="All Schemes">All Schemes</option>
                         )}
                         {availableSchemes.map((scheme) => (

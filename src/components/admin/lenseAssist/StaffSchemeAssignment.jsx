@@ -3,9 +3,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "react-hot-toast";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faBuilding, faPlus, faTrashCan, faUsers, faIdBadge, faRotateRight } from "@fortawesome/free-solid-svg-icons";
-import { SCHEMES, THIRD_PARTY_SCHEMES, normalizeSchemeIds } from "../../../utils/schemes";
+import { SCHEMES, THIRD_PARTY_SCHEMES, normalizeSchemeIds, hasDefaultAccess } from "../../../utils/schemes";
 import { firestoreService } from "../../../services/firestoreService";
 import { useAuth } from "../../../hooks/useAuth";
+import LogoutConfirmModal from "../../layout/LogoutConfirmModal";
 
 const ROLE_TABS = [
   // The demo scheme is left out: assigning it would turn a real staff member into a demo user.
@@ -19,6 +20,7 @@ const StaffSchemeAssignment = () => {
   const [roleFilter, setRoleFilter] = useState("staff");
   const [modalUser, setModalUser] = useState(null);
   const [schemeId, setSchemeId] = useState("");
+  const [pendingRemove, setPendingRemove] = useState(null); // { user, sid }
   const [actionLoading, setActionLoading] = useState(false);
 
   const usersQuery = useQuery({
@@ -74,8 +76,8 @@ const StaffSchemeAssignment = () => {
     }
   };
 
-  const handleRemove = async (user, sid) => {
-    if (!confirm(`Remove scheme ${sid} from ${user.displayName}?`)) return;
+  const handleRemove = async () => {
+    const { user, sid } = pendingRemove;
     setActionLoading(true);
     try {
       await firestoreService.removeSchemeFromUser(user.uid, sid, userProfile.uid);
@@ -86,6 +88,7 @@ const StaffSchemeAssignment = () => {
       toast.error(error.message || "Failed to remove scheme");
     } finally {
       setActionLoading(false);
+      setPendingRemove(null);
     }
   };
 
@@ -129,7 +132,12 @@ const StaffSchemeAssignment = () => {
                 <tr>
                   <td colSpan="3" className="px-6 py-12 text-center text-gray-500">No users found</td>
                 </tr>
-              ) : rows.map((user) => (
+              ) : rows.map((user) => {
+                // Third party staff with nothing assigned also show their role's schemes
+                const isDefault = user.role === "staff" ? hasDefaultAccess(user) : user.schemeIds.length === 0;
+                const canRemove = user.role === "staff" || !isDefault;
+                const chips = isDefault ? roleTab.schemes.map((s) => s.id) : user.schemeIds;
+                return (
                 <tr key={user.uid} className="hover:bg-gray-50">
                   <td className="px-6 py-4">
                     <p className="font-medium text-gray-800">{user.displayName}</p>
@@ -137,28 +145,19 @@ const StaffSchemeAssignment = () => {
                   </td>
                   <td className="px-6 py-4">
                     <div className="flex flex-wrap gap-2">
-                      {user.schemeIds.length === 0 ? (
-                        // Nothing assigned explicitly: staff fall back to every scheme of their role
-                        <>
-                          {roleTab.schemes.map((s) => (
-                            <div key={s.id} className="flex items-center gap-1 px-2 py-1 bg-gray-100 text-gray-600 rounded text-sm" title="Default access (not individually assigned)">
-                              <FontAwesomeIcon icon={faBuilding} className="w-3 h-3" />
-                              <span>{schemeLabel(s.id)}</span>
-                            </div>
-                          ))}
-                          <span className="w-full text-xs text-gray-400">Default access to all schemes</span>
-                        </>
-                      ) : (
-                        user.schemeIds.map((sid) => (
-                          <div key={sid} className="flex items-center gap-1 px-2 py-1 bg-teal-50 text-teal-700 rounded text-sm">
-                            <FontAwesomeIcon icon={faBuilding} className="w-3 h-3" />
-                            <span>{schemeLabel(sid)}</span>
-                            <button onClick={() => handleRemove(user, sid)} disabled={actionLoading} className="ml-1 hover:text-red-600 transition-colors" title="Remove scheme">
+                      {chips.map((sid) => (
+                        <div key={sid} className={`flex items-center gap-1 px-2 py-1 rounded text-sm ${isDefault ? "bg-gray-100 text-gray-600" : "bg-teal-50 text-teal-700"}`}>
+                          <FontAwesomeIcon icon={faBuilding} className="w-3 h-3" />
+                          <span>{schemeLabel(sid)}</span>
+                          {canRemove && (
+                            <button onClick={() => setPendingRemove({ user, sid })} disabled={actionLoading} className="ml-1 hover:text-red-600 transition-colors" title="Remove scheme" aria-label={`Remove ${schemeLabel(sid)} from ${user.displayName}`}>
                               <FontAwesomeIcon icon={faTrashCan} className="w-3 h-3" />
                             </button>
-                          </div>
-                        ))
-                      )}
+                          )}
+                        </div>
+                      ))}
+                      {isDefault && <span className="w-full text-xs text-gray-400">Default access to all schemes</span>}
+                      {chips.length === 0 && <span className="text-sm text-gray-400">No schemes assigned</span>}
                     </div>
                   </td>
                   <td className="px-6 py-4">
@@ -172,11 +171,24 @@ const StaffSchemeAssignment = () => {
                     </button>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
       </div>
+
+      {pendingRemove && (
+        <LogoutConfirmModal
+          icon={faTrashCan}
+          title="Remove scheme?"
+          message={`Are you sure you want to remove ${schemeLabel(pendingRemove.sid)} from ${pendingRemove.user.displayName}?`}
+          confirmLabel="Remove"
+          busyLabel="Removing..."
+          onConfirm={handleRemove}
+          onCancel={() => setPendingRemove(null)}
+        />
+      )}
 
       {modalLive && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">

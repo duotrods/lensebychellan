@@ -21,6 +21,7 @@ import { db, functions } from '../config/firebase';
 import { USER_ROLES } from '../utils/constants';
 import { SCHEME_ASSIGNABLE_ROLES } from '../utils/roleHelpers';
 import { AppError } from '../utils/errorHandling';
+import { getInternalSchemeIds, hasDefaultAccess, normalizeSchemeIds } from "../utils/schemes";
 
 class FirestoreService {
   async getUserDocument(uid) {
@@ -322,7 +323,7 @@ class FirestoreService {
       }
 
       // Check if scheme already assigned
-      const currentSchemes = targetUser.schemeIds || [];
+      const currentSchemes = normalizeSchemeIds(targetUser);
       if (currentSchemes.includes(schemeId)) {
         throw new AppError('Scheme already assigned to this user', 'firestore/already-exists');
       }
@@ -337,6 +338,7 @@ class FirestoreService {
         },
         // If this is the first scheme, set it as active (staff have no active scheme)
         ...(currentSchemes.length === 0 && targetUser.role !== USER_ROLES.STAFF && { activeSchemeId: schemeId }),
+        ...(targetUser.role === USER_ROLES.STAFF && { schemesRestricted: true }),
         updatedAt: serverTimestamp()
       });
 
@@ -375,7 +377,10 @@ class FirestoreService {
       }
 
       // Check if user has multiple schemes (staff may be left with none)
-      const currentSchemes = targetUser.schemeIds || [];
+      // Removing from default access starts from the full list of internal schemes
+      const currentSchemes = hasDefaultAccess(targetUser)
+        ? getInternalSchemeIds()
+        : normalizeSchemeIds(targetUser);
       if (currentSchemes.length <= 1 && targetUser.role !== USER_ROLES.STAFF) {
         throw new AppError('Cannot remove the only scheme from a user', 'firestore/invalid-operation');
       }
@@ -390,7 +395,9 @@ class FirestoreService {
       const updateData = {
         schemeIds: updatedSchemes,
         schemeNames: updatedSchemeNames,
-        updatedAt: serverTimestamp()
+        updatedAt: serverTimestamp(),
+        // The legacy single schemeId would otherwise bring a removed scheme back
+        ...(targetUser.role === USER_ROLES.STAFF && { schemesRestricted: true, schemeId: deleteField() })
       };
 
       // If removing the active scheme, set new active scheme

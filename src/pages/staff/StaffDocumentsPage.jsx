@@ -17,7 +17,7 @@ import {
   faPlus,
 } from "@fortawesome/free-solid-svg-icons";
 import { toast } from "react-hot-toast";
-import { isDemoUser, DEMO_SCHEME_ID, SCHEMES } from "../../utils/schemes";
+import { isDemoUser, DEMO_SCHEME_ID, getSchemesForUser, getViewerReadScope, hasDefaultAccess } from "../../utils/schemes";
 import {
   DOCUMENT_CATEGORIES,
   getDocumentType,
@@ -85,9 +85,7 @@ const StaffDocumentsPage = () => {
   const [selectedFile, setSelectedFile] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
 
-  const schemeOptions = SCHEMES.filter((s) =>
-    isDemoUser(userProfile) ? s.isDemo : !s.isDemo,
-  );
+  const schemeOptions = getSchemesForUser(userProfile);
 
   useEffect(() => {
     loadDocuments();
@@ -111,7 +109,10 @@ const StaffDocumentsPage = () => {
       const isDemo = isDemoUser(userProfile);
       const filtered = all.filter((d) => {
         const isDemoDoc = d.schemeId === DEMO_SCHEME_ID;
-        return isDemo ? isDemoDoc : !isDemoDoc;
+        if (isDemo) return isDemoDoc;
+        const ids = d.schemeIds?.length ? d.schemeIds : [d.schemeId];
+        const scope = getViewerReadScope(userProfile);
+        return !isDemoDoc && (hasDefaultAccess(userProfile) || ids.some((id) => scope.includes(id)));
       });
       setDocuments(filtered);
     } catch (error) {

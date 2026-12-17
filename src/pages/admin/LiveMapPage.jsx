@@ -5,7 +5,7 @@ import { faMapLocationDot, faSpinner } from "@fortawesome/free-solid-svg-icons";
 import AdminSidebarLayout from "../../components/layout/AdminSidebarLayout";
 import StaffSidebarLayout from "../../components/layout/StaffSidebarLayout";
 import { useAuth } from "../../hooks/useAuth";
-import { isDemoUser } from "../../utils/schemes";
+import { getViewerSchemeScope } from "../../utils/schemes";
 import { USER_ROLES } from "../../utils/constants";
 
 // Leaflet is only needed on this page — keep it out of the main bundle.
@@ -18,8 +18,8 @@ const LiveMapPage = () => {
   const isStaff = role === USER_ROLES.STAFF;
   const Layout = isStaff ? StaffSidebarLayout : AdminSidebarLayout;
 
-  // Demo accounts must not see real operator locations.
-  if (isStaff && isDemoUser(userProfile)) {
+  // The map shows M3 operators: only staff with M3 access (never demo accounts).
+  if (isStaff && !getViewerSchemeScope(userProfile).includes("M3")) {
     return <Navigate to="/unauthorized" replace />;
   }
 
