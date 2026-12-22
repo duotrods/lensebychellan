@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "react-hot-toast";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -8,6 +8,7 @@ import {
   faBoxArchive,
   faTrash,
   faXmark,
+  faGripVertical,
   faRotateLeft,
   faDatabase,
   faTriangleExclamation,
@@ -110,15 +111,53 @@ const inputClass =
 
 // A list of text inputs with a "+" to add another and an "x" to remove one.
 const ListInput = ({ values, onChange, placeholder, addLabel }) => {
+  const box = useRef(null);
+  const [armed, setArmed] = useState(null); // row whose handle is held, so only the handle starts a drag
+  const [drag, setDrag] = useState(null); // { from, over }
   const update = (index, value) => onChange(values.map((v, i) => (i === index ? value : v)));
   const remove = (index) => {
     const next = values.filter((_, i) => i !== index);
     onChange(next.length > 0 ? next : [""]);
   };
+  const move = (from, to) => {
+    if (from === to || to < 0 || to >= values.length) return;
+    const next = [...values];
+    next.splice(to, 0, next.splice(from, 1)[0]);
+    onChange(next);
+  };
+  const endDrag = () => { setArmed(null); setDrag(null); };
+  const onHandleKey = (e, index) => {
+    const to = { ArrowUp: index - 1, ArrowDown: index + 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    move(index, to);
+    // Rows are keyed by position, so hand focus to the handle the item moved to
+    setTimeout(() => box.current?.querySelector(`[data-handle="${to}"]`)?.focus());
+  };
   return (
-    <div className="space-y-2">
+    <div ref={box} className="space-y-2">
       {values.map((value, index) => (
-        <div key={index} className="flex items-center gap-2">
+        <div
+          key={index}
+          draggable={armed === index}
+          onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; setDrag({ from: index, over: index }); }}
+          onDragOver={(e) => { if (drag) { e.preventDefault(); setDrag({ ...drag, over: index }); } }}
+          onDrop={(e) => { e.preventDefault(); move(drag.from, index); endDrag(); }}
+          onDragEnd={endDrag}
+          className={`flex items-center gap-2 rounded-lg ${drag?.from === index ? "opacity-40" : ""} ${drag && drag.over === index && drag.from !== index ? "ring-2 ring-teal-300" : ""}`}
+        >
+          <button
+            type="button"
+            data-handle={index}
+            onMouseDown={() => setArmed(index)}
+            onMouseUp={() => setArmed(null)}
+            onKeyDown={(e) => onHandleKey(e, index)}
+            title="Drag to reorder (or use the up and down arrow keys)"
+            aria-label={`Reorder ${value || "item"}`}
+            className="p-2 text-gray-300 hover:text-gray-500 cursor-grab active:cursor-grabbing shrink-0"
+          >
+            <FontAwesomeIcon icon={faGripVertical} className="w-4 h-4" />
+          </button>
           <input
             value={value}
             onChange={(e) => update(index, e.target.value)}
