@@ -260,27 +260,34 @@ const AdminRotaPage = () => {
 
       <div>
         {staffDueForReset.length > 0 && activeTab !== "team" && (
-          <button
-            type="button"
-            onClick={() => setActiveTab("team")}
-            className="w-full mb-4 flex items-center gap-2 px-4 py-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-sm font-medium hover:bg-amber-100 text-left"
-          >
-            <FontAwesomeIcon icon={faTriangleExclamation} className="w-4 h-4 shrink-0" />
-            <span>
-              {staffDueForReset.map((r, i) => (
-                <span key={r.id}>
-                  {i > 0 && ", "}
-                  <strong>{r.name}</strong>
-                  {r.daysUntil < 0
-                    ? ` (holiday allowance reset overdue by ${-r.daysUntil} day${-r.daysUntil === 1 ? "" : "s"})`
-                    : r.daysUntil === 0
-                      ? " (holiday allowance resets today)"
-                      : ` (holiday allowance resets in ${r.daysUntil} day${r.daysUntil === 1 ? "" : "s"}, ${r.nextResetDate})`}
-                </span>
+          <div className="w-full mb-4 flex items-start gap-2 px-4 py-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-sm font-medium">
+            <FontAwesomeIcon icon={faTriangleExclamation} className="w-4 h-4 shrink-0 mt-0.5" />
+            <div className="flex flex-col gap-1">
+              {staffDueForReset.map((r) => (
+                <div key={r.id} className="flex flex-wrap items-center gap-2">
+                  <span>
+                    <strong>{r.name}</strong>
+                    {r.daysUntil < 0
+                      ? ` (holiday allowance reset overdue by ${-r.daysUntil} day${-r.daysUntil === 1 ? "" : "s"})`
+                      : r.daysUntil === 0
+                        ? " (holiday allowance resets today)"
+                        : ` (holiday allowance resets in ${r.daysUntil} day${r.daysUntil === 1 ? "" : "s"}, ${r.nextResetDate})`}
+                  </span>
+                  {/* The reset date is "Since + 1 year", so moving Since to that date clears the warning for another year. */}
+                  <button
+                    type="button"
+                    onClick={() => handleUpdateHolidayAllowanceStartDate(r.id, r.nextResetDate)}
+                    className="px-2 py-0.5 rounded bg-amber-200 hover:bg-amber-300 text-xs"
+                  >
+                    Mark as reset
+                  </button>
+                </div>
               ))}
-              {" — click to review in Team."}
-            </span>
-          </button>
+              <button type="button" onClick={() => setActiveTab("team")} className="self-start underline text-xs">
+                Review in Team
+              </button>
+            </div>
+          </div>
         )}
         {activeTab === "rota" && (
           <>

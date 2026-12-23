@@ -107,6 +107,7 @@ class SchemeService {
     return {
       incidentRecipients: data.incidentRecipients || [],
       cctvFaultRecipients: data.cctvFaultRecipients || [],
+      cctvFaultAll: data.cctvFaultAll === true,
       uptimeRecipients: data.uptimeRecipients || [],
       averaRecipients: data.averaRecipients || [],
       wideloadRecipients: data.wideloadRecipients || [],
@@ -119,6 +120,7 @@ class SchemeService {
     {
       incidentRecipients,
       cctvFaultRecipients,
+      cctvFaultAll,
       uptimeRecipients,
       averaRecipients,
       wideloadRecipients,
@@ -145,6 +147,7 @@ class SchemeService {
       {
         incidentRecipients: incident.value,
         cctvFaultRecipients: fault.value,
+        cctvFaultAll: cctvFaultAll === true,
         uptimeRecipients: uptime.value,
         averaRecipients: avera.value,
         wideloadRecipients: wideload.value,

@@ -22,6 +22,7 @@ const {
 const {
   getRecipients,
   getReportRecipients,
+  sendsAllCctvFaults,
   sendsReport,
   getUptimeSchemes,
 } = require("./schemeAlerts");
@@ -981,14 +982,17 @@ exports.sendCCTVFaultBlackspotAlert = onDocumentCreated(
 
     const reportData = snap.data();
 
-    if (reportData.blackspotCamera !== true) {
-      // Not a blackspot camera fault — nothing to do.
-      return;
-    }
-
     const reportId = event.params.reportId;
     const scheme = reportData.scheme || "Unknown Scheme";
     const { schemes: schemeDocs, alerts: schemeAlerts } = await loadSchemeAlertData();
+    const isBlackspot = reportData.blackspotCamera === true;
+    // Normal faults only email when the scheme has "Email every CCTV fault" ticked.
+    if (
+      !isBlackspot &&
+      !sendsAllCctvFaults({ scheme, schemeId: reportData.schemeId, schemes: schemeDocs, alerts: schemeAlerts })
+    ) {
+      return;
+    }
     const recipients = getRecipients({
       kind: "cctvFault",
       scheme,
@@ -1012,13 +1016,14 @@ exports.sendCCTVFaultBlackspotAlert = onDocumentCreated(
     });
 
     const reportLink = `${BASE_URL}/dashboard/client/reports/cctv-faults/${reportId}`;
-    const subject = `ALERT: Blackspot Camera Fault — ${scheme} — ${reportData.referenceId || "New Report"}`;
+    const faultLabel = isBlackspot ? "Blackspot Camera Fault" : "Camera Fault";
+    const subject = `ALERT: ${faultLabel} — ${scheme} — ${reportData.referenceId || "New Report"}`;
 
     const htmlContent = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
         <div style="background-color: #00BAA8; color: white; padding: 20px; text-align: center;">
           <h1 style="margin: 0;">CCTV Fault Alert</h1>
-          <p style="margin: 5px 0 0 0; font-size: 16px;">Blackspot Camera Fault Reported — ${esc(scheme)}</p>
+          <p style="margin: 5px 0 0 0; font-size: 16px;">${faultLabel} Reported — ${esc(scheme)}</p>
         </div>
 
         <div style="padding: 20px; background-color: #f9fafb;">

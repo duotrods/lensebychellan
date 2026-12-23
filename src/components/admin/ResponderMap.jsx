@@ -122,11 +122,12 @@ const ResponderMap = ({ onCount }) => {
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
         <FitBounds points={points} fitKey={fitKey} />
-        {pins.map((p) => {
+        {pins.map((p, i) => {
           const stale = now - new Date(p.recordedAt).getTime() > STALE_MS;
           return (
             <Marker
-              key={p.incidentId}
+              // Two operators can share an incident, so incidentId alone isn't unique.
+              key={`${p.incidentId}-${i}`}
               position={[p.lat, p.lng]}
               icon={pinIcon(stale, pinColor(p))}
             >

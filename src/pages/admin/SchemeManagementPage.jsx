@@ -63,6 +63,7 @@ const EMPTY_FORM = {
   legacyNames: [""],
   incidentRecipients: [""],
   cctvFaultRecipients: [""],
+  cctvFaultAll: false,
   uptimeRecipients: [""],
   averaRecipients: [""],
   wideloadRecipients: [""],
@@ -88,6 +89,7 @@ const fromScheme = (s) => ({
   legacyNames: toInputs(s.legacyNames),
   incidentRecipients: toInputs(s.alerts?.incidentRecipients),
   cctvFaultRecipients: toInputs(s.alerts?.cctvFaultRecipients),
+  cctvFaultAll: s.alerts?.cctvFaultAll === true,
   uptimeRecipients: toInputs(s.alerts?.uptimeRecipients),
   averaRecipients: toInputs(s.alerts?.averaRecipients),
   wideloadRecipients: toInputs(s.alerts?.wideloadRecipients),
@@ -293,7 +295,19 @@ const SchemeForm = ({ initial, isEdit, alertsLoaded, saving, onSubmit, onCancel 
                   <span className="block text-sm font-medium text-gray-700 mb-1">CCTV fault alerts</span>
                   <ListInput values={form.cctvFaultRecipients} onChange={setList("cctvFaultRecipients")} placeholder="name@company.com" addLabel="Add email" />
                   <span className="block text-xs text-gray-400 mt-1">
-                    Emailed straight away when a CCTV fault is reported on a blackspot camera.
+                    Emailed straight away when a CCTV fault is reported. By default only faults on a blackspot camera are sent.
+                  </span>
+                  <label className="flex items-center gap-2 mt-2 text-sm text-gray-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={form.cctvFaultAll}
+                      onChange={(e) => setForm((f) => ({ ...f, cctvFaultAll: e.target.checked }))}
+                    />
+                    Email every CCTV fault (normal and blackspot)
+                  </label>
+                  <span className="block text-xs text-gray-400 mt-1">
+                    Ticked: every CCTV fault for this scheme (normal and blackspot) goes to the emails above.
+                    Unticked: blackspot camera faults only.
                   </span>
                 </div>
               </>
@@ -516,6 +530,7 @@ const SchemeManagementPage = () => {
           await schemeService.saveAlertConfig(editing.id, {
             incidentRecipients: form.incidentRecipients,
             cctvFaultRecipients: form.cctvFaultRecipients,
+            cctvFaultAll: form.cctvFaultAll,
             uptimeRecipients: form.uptimeRecipients,
             averaRecipients: form.averaRecipients,
             wideloadRecipients: form.wideloadRecipients,
