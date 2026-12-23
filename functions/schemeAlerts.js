@@ -52,6 +52,12 @@ function getRecipients({ kind, scheme, schemeId, schemes, alerts, staticRecipien
   );
 }
 
+// True when the scheme's admin page has "Email every CCTV fault" ticked.
+function sendsAllCctvFaults({ scheme, schemeId, schemes, alerts }) {
+  const doc = findScheme(scheme, schemes) || findScheme(schemeId, schemes);
+  return !!doc && alerts[doc.id]?.cctvFaultAll === true;
+}
+
 // kind: "avera" | "wideload" | "lenseAssist". A flag set on the scheme in the admin page
 // wins; schemes that were never edited keep the static list from emailConfig.js, or are
 // simply on when `defaultOn` is set (Lense Assist has no per-scheme list).
@@ -113,6 +119,7 @@ module.exports = {
   normalizeEmails,
   findScheme,
   getRecipients,
+  sendsAllCctvFaults,
   getReportRecipients,
   sendsReport,
   getUptimeSchemes,

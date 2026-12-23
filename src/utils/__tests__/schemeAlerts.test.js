@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import alertHelpers from "../../../functions/schemeAlerts.js";
 
-const { normalizeEmails, findScheme, getRecipients, getReportRecipients, sendsReport, getUptimeSchemes } = alertHelpers;
+const { normalizeEmails, findScheme, getRecipients, getReportRecipients, sendsReport, sendsAllCctvFaults, getUptimeSchemes } = alertHelpers;
 
 const schemes = [
   { id: "M48", fullName: "M48 - Severn Bridge" },
@@ -164,5 +164,15 @@ describe("sendsReport defaultOn (Lense Assist)", () => {
     expect(sendsReport({ ...args, scheme: "A - X" })).toBe(false);
     expect(sendsReport({ ...args, scheme: "B - X" })).toBe(true);
     expect(sendsReport({ ...args, scheme: "Unknown" })).toBe(true);
+  });
+});
+
+describe("sendsAllCctvFaults", () => {
+  const args = { scheme: "Gallows Corner - Costain", schemes };
+  it("is on only when the scheme has the box ticked", () => {
+    expect(sendsAllCctvFaults({ ...args, alerts: { Gallows: { cctvFaultAll: true } } })).toBe(true);
+    expect(sendsAllCctvFaults({ ...args, alerts: { Gallows: { cctvFaultAll: false } } })).toBe(false);
+    expect(sendsAllCctvFaults({ ...args, alerts: {} })).toBe(false);
+    expect(sendsAllCctvFaults({ scheme: "Unknown", schemes, alerts: {} })).toBe(false);
   });
 });
